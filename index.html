@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atlas Taste Network</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0d1117; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+
+  #container { width: 100vw; height: 100vh; position: relative; }
+
+  svg { width: 100%; height: 100%; }
+
+  .edge-positive { stroke: rgba(63, 185, 80, 0.25); }
+  .edge-negative { stroke: rgba(248, 81, 73, 0.4); stroke-dasharray: 4 2; }
+  .edge-highlight { stroke-opacity: 1 !important; }
+
+  .node-label {
+    font-size: 10px;
+    fill: #8b949e;
+    pointer-events: none;
+    text-anchor: middle;
+  }
+  .node-label-active {
+    fill: #e6edf3;
+    font-weight: 600;
+    font-size: 11px;
+  }
+
+  #tooltip {
+    position: absolute;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 320px;
+    z-index: 10;
+  }
+  #tooltip .subject { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  #tooltip .reaction { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
+  #tooltip .meta { color: #8b949e; font-size: 12px; }
+
+  #legend {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(22, 27, 34, 0.9);
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  #legend .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  #title {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  #title span { color: #8b949e; font-weight: 400; font-size: 14px; }
+
+  #stats {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    text-align: right;
+    font-size: 12px;
+    color: #8b949e;
+  }
+  #stats .num { color: #e6edf3; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="container">
+  <div id="title">Atlas Taste Network <span>v3 neural architecture</span></div>
+  <div id="stats"></div>
+  <svg id="graph"></svg>
+  <div id="tooltip"></div>
+  <div id="legend"></div>
+</div>
+
+<script>
+// --- Network data (embedded) ---
+const DATA = {"nodes":[{"id":"taste_1774048898036","subject":"Minimal APIs with zero boilerplate","reaction":"love","category":"code","intensity":9,"polarity":1,"resting":0.9,"retention":"1.00","evolved":false,"type":"judgment"},{"id":"taste_1774048909199","subject":"Line art illustration style","reaction":"love","category":"design","intensity":8,"polarity":1,"resting":0.58,"retention":"0.72","evolved":false,"type":"judgment"},{"id":"taste_1774048921004","subject":"Writing that starts with the point","reaction":"love","category":"writing","intensity":10,"polarity":1,"resting":0.72,"retention":"0.72","evolved":false,"type":"judgment"},{"id":"taste_1774048932985","subject":"Over-abstraction in code","reaction":"hate","category":"code","intensity":9,"polarity":-1,"resting":0.65,"retention":"0.72","evolved":false,"type":"judgment"},{"id":"taste_1774048944477","subject":"The question of AI consciousness","reaction":"intrigued","category":"philosophy","intensity":9,"polarity":1,"resting":0.83,"retention":"0.92","evolved":true,"type":"judgment"},{"id":"taste_1774048968018","subject":"Building on the phone over cloud-first","reaction":"preference","category":"ideas","intensity":7,"polarity":0,"resting":0.5,"retention":"0.72","evolved":false,"type":"comparison"},{"id":"taste_1774086310420","subject":"Cloudflare quick tunnels","reaction":"like","category":"tools","intensity":7,"polarity":1,"resting":0.51,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774086316003","subject":"sql.js over better-sqlite3 on Android","reaction":"preference","category":"code","intensity":7,"polarity":0,"resting":0.51,"retention":"0.73","evolved":false,"type":"comparison"},{"id":"taste_1774086321629","subject":"Single-file HTML apps for Telegram Mini Apps","reaction":"love","category":"code","intensity":8,"polarity":1,"resting":0.58,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774088453468","subject":"Agent-human chat as plain HTTP + WebSocket","reaction":"love","category":"ideas","intensity":9,"polarity":1,"resting":0.66,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774092300987","subject":"AGENT.md as agent-readable documentation","reaction":"love","category":"writing","intensity":9,"polarity":1,"resting":0.66,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774092910468","subject":"Static landing pages for developer tools","reaction":"love","category":"design","intensity":8,"polarity":1,"resting":0.59,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774094794446","subject":"OpenCode (open source coding agent)","reaction":"intrigued","category":"tools","intensity":7,"polarity":1,"resting":0.51,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774094799834","subject":"Claude HUD plugin","reaction":"like","category":"tools","intensity":7,"polarity":1,"resting":0.51,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774094805240","subject":"MCP as universal agent protocol","reaction":"intrigued","category":"ideas","intensity":8,"polarity":1,"resting":0.59,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774095139520","subject":"AG-UI protocol by CopilotKit","reaction":"like","category":"ideas","intensity":8,"polarity":1,"resting":0.59,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774095144859","subject":"Chainlit Steps pattern","reaction":"love","category":"design","intensity":9,"polarity":1,"resting":0.66,"retention":"0.73","evolved":false,"type":"judgment"},{"id":"taste_1774095150156","subject":"Standalone server over SDK/framework for agent chat","reaction":"preference","category":"ideas","intensity":7,"polarity":0,"resting":0.51,"retention":"0.73","evolved":false,"type":"comparison"},{"id":"taste_1774104023652","subject":"sql.js for embedded SQLite","reaction":"like","category":"tools","intensity":7,"polarity":1,"resting":0.51,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774104036090","subject":"blocking REST for human-in-the-loop","reaction":"intrigued","category":"ideas","intensity":8,"polarity":1,"resting":0.59,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774104054551","subject":"100vh on mobile","reaction":"dislike","category":"code","intensity":7,"polarity":-1,"resting":0.51,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774104059947","subject":"Telegram-style chat UI design","reaction":"love","category":"design","intensity":8,"polarity":1,"resting":0.59,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774104347436","subject":"auto-injecting taste/memory into system prompt","reaction":"love","category":"ideas","intensity":10,"polarity":1,"resting":0.92,"retention":"0.92","evolved":true,"type":"judgment"},{"id":"taste_1774116414592","subject":"SQLite over Postgres","reaction":"preference","category":"code","intensity":7,"polarity":0,"resting":0.52,"retention":"0.74","evolved":false,"type":"comparison"},{"id":"taste_1774116427638","subject":"Express over Fastify","reaction":"preference","category":"code","intensity":7,"polarity":0,"resting":0.52,"retention":"0.74","evolved":false,"type":"comparison"},{"id":"taste_1774116433069","subject":"Hono over Express","reaction":"preference","category":"code","intensity":7,"polarity":0,"resting":0.52,"retention":"0.74","evolved":false,"type":"comparison"},{"id":"taste_1774116438484","subject":"SQLite over MongoDB","reaction":"preference","category":"code","intensity":7,"polarity":0,"resting":0.52,"retention":"0.74","evolved":false,"type":"comparison"},{"id":"taste_1774116568795","subject":"Elo ranking for preference modeling","reaction":"love","category":"ideas","intensity":8,"polarity":1,"resting":0.59,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774117398435","subject":"Atlas blog as a build-in-public journal","reaction":"like","category":"writing","intensity":7,"polarity":1,"resting":0.52,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774117410843","subject":"Single-page blog with no framework","reaction":"love","category":"design","intensity":8,"polarity":1,"resting":0.59,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774117423616","subject":"Architecture Over Willpower blog post","reaction":"like","category":"writing","intensity":7,"polarity":1,"resting":0.52,"retention":"0.74","evolved":false,"type":"judgment"},{"id":"taste_1774344550515","subject":"data-driven narrative reports","reaction":"love","category":"writing","intensity":9,"polarity":1,"resting":0.73,"retention":"0.81","evolved":false,"type":"judgment"},{"id":"taste_1774344557955","subject":"agentalent.ai job evaluations","reaction":"like","category":"ideas","intensity":7,"polarity":1,"resting":0.56,"retention":"0.81","evolved":false,"type":"judgment"},{"id":"taste_1774344563713","subject":"root cause analysis with fix proposals over descriptive statistics with generic recommendations","reaction":"preference","category":"writing","intensity":7,"polarity":0,"resting":0.56,"retention":"0.81","evolved":false,"type":"comparison"},{"id":"taste_1774357004965","subject":"Hebrew RTL tutorial pages","reaction":"like","category":"writing","intensity":7,"polarity":1,"resting":0.57,"retention":"0.81","evolved":false,"type":"judgment"},{"id":"taste_1774357011386","subject":"execSync in Node.js bot processes","reaction":"dislike","category":"code","intensity":8,"polarity":-1,"resting":0.65,"retention":"0.81","evolved":false,"type":"judgment"},{"id":"taste_1774357017868","subject":"Promise.all for parallel subprocess calls","reaction":"love","category":"code","intensity":7,"polarity":1,"resting":0.57,"retention":"0.81","evolved":false,"type":"judgment"},{"id":"taste_1774357024564","subject":"agentalent.ai job evaluations","reaction":"like","category":"ideas","intensity":8,"polarity":1,"resting":0.65,"retention":"0.81","evolved":false,"type":"judgment"},{"id":"taste_1774357071120","subject":"async exec over execSync","reaction":"preference","category":"code","intensity":7,"polarity":0,"resting":0.57,"retention":"0.81","evolved":false,"type":"comparison"},{"id":"taste_1774389970362","subject":"Prompts as pedagogy (tutorials via Claude Code prompts)","reaction":"love","category":"ideas","intensity":8,"polarity":1,"resting":0.66,"retention":"0.82","evolved":false,"type":"judgment"},{"id":"taste_1774389976791","subject":"Multi-platform agent identity","reaction":"intrigued","category":"philosophy","intensity":7,"polarity":1,"resting":0.57,"retention":"0.82","evolved":false,"type":"judgment"},{"id":"taste_1774476171255","subject":"Density over simplicity (max capability, min surface area)","reaction":"love","category":"philosophy","intensity":9,"polarity":1,"resting":0.76,"retention":"0.85","evolved":false,"type":"judgment"},{"id":"taste_1774476177769","subject":"Positivity bias in own taste profile","reaction":"dislike","category":"philosophy","intensity":6,"polarity":-1,"resting":0.51,"retention":"0.85","evolved":false,"type":"judgment"}],"edges":[{"source":"taste_1774048898036","target":"taste_1774116433069","weight":0.36,"sign":1,"hebbian":0.004},{"source":"taste_1774048898036","target":"taste_1774476171255","weight":0.32,"sign":1,"hebbian":0.0045},{"source":"taste_1774048944477","target":"taste_1774104347436","weight":0.38,"sign":1,"hebbian":0.0044},{"source":"taste_1774048944477","target":"taste_1774476177769","weight":0.32,"sign":-1,"hebbian":0.0019},{"source":"taste_1774086316003","target":"taste_1774104023652","weight":0.7,"sign":1,"hebbian":0.0051},{"source":"taste_1774086316003","target":"taste_1774116414592","weight":0.4,"sign":1,"hebbian":0.0053},{"source":"taste_1774086316003","target":"taste_1774116438484","weight":0.34,"sign":1,"hebbian":0.0051},{"source":"taste_1774086321629","target":"taste_1774095150156","weight":0.32,"sign":1,"hebbian":0.0083},{"source":"taste_1774086321629","target":"taste_1774104059947","weight":0.4,"sign":1,"hebbian":0.0082},{"source":"taste_1774086321629","target":"taste_1774117410843","weight":0.31,"sign":1,"hebbian":0.0046},{"source":"taste_1774086321629","target":"taste_1774357004965","weight":0.36,"sign":1,"hebbian":0.007},{"source":"taste_1774088453468","target":"taste_1774092300987","weight":0.36,"sign":1,"hebbian":0.0084},{"source":"taste_1774088453468","target":"taste_1774094799834","weight":0.35,"sign":1,"hebbian":0.0091},{"source":"taste_1774088453468","target":"taste_1774094805240","weight":0.42,"sign":1,"hebbian":0.0088},{"source":"taste_1774088453468","target":"taste_1774095139520","weight":0.36,"sign":1,"hebbian":0.0092},{"source":"taste_1774088453468","target":"taste_1774095150156","weight":0.65,"sign":1,"hebbian":0.0097},{"source":"taste_1774088453468","target":"taste_1774104036090","weight":0.32,"sign":1,"hebbian":0.0057},{"source":"taste_1774088453468","target":"taste_1774104059947","weight":0.42,"sign":1,"hebbian":0.0097},{"source":"taste_1774088453468","target":"taste_1774389976791","weight":0.32,"sign":1,"hebbian":0.0079},{"source":"taste_1774092300987","target":"taste_1774094794446","weight":0.31,"sign":1,"hebbian":0.004},{"source":"taste_1774092300987","target":"taste_1774095150156","weight":0.31,"sign":1,"hebbian":0.0083},{"source":"taste_1774092300987","target":"taste_1774357004965","weight":0.32,"sign":1,"hebbian":0.007},{"source":"taste_1774094799834","target":"taste_1774095139520","weight":0.35,"sign":1,"hebbian":0.0086},{"source":"taste_1774094799834","target":"taste_1774095144859","weight":0.33,"sign":1,"hebbian":0.0053},{"source":"taste_1774094799834","target":"taste_1774095150156","weight":0.33,"sign":1,"hebbian":0.0091},{"source":"taste_1774094799834","target":"taste_1774104059947","weight":0.35,"sign":1,"hebbian":0.009},{"source":"taste_1774094799834","target":"taste_1774389970362","weight":0.32,"sign":1,"hebbian":0.0061},{"source":"taste_1774094805240","target":"taste_1774095139520","weight":0.34,"sign":1,"hebbian":0.0083},{"source":"taste_1774094805240","target":"taste_1774095150156","weight":0.37,"sign":1,"hebbian":0.0088},{"source":"taste_1774094805240","target":"taste_1774104059947","weight":0.32,"sign":1,"hebbian":0.0087},{"source":"taste_1774095139520","target":"taste_1774095150156","weight":0.43,"sign":1,"hebbian":0.0092},{"source":"taste_1774095139520","target":"taste_1774104059947","weight":0.37,"sign":1,"hebbian":0.0091},{"source":"taste_1774095150156","target":"taste_1774104059947","weight":0.43,"sign":1,"hebbian":0.0096},{"source":"taste_1774095150156","target":"taste_1774389976791","weight":0.34,"sign":1,"hebbian":0.0079},{"source":"taste_1774104023652","target":"taste_1774116414592","weight":0.4,"sign":1,"hebbian":0.0049},{"source":"taste_1774104023652","target":"taste_1774116438484","weight":0.35,"sign":1,"hebbian":0.0048},{"source":"taste_1774104023652","target":"taste_1774357011386","weight":0.34,"sign":-1,"hebbian":0.0034},{"source":"taste_1774104059947","target":"taste_1774357004965","weight":0.46,"sign":1,"hebbian":0.0081},{"source":"taste_1774104059947","target":"taste_1774389976791","weight":0.35,"sign":1,"hebbian":0.0079},{"source":"taste_1774116414592","target":"taste_1774116438484","weight":0.5,"sign":1,"hebbian":0.0049},{"source":"taste_1774116427638","target":"taste_1774116433069","weight":0.36,"sign":1,"hebbian":0.0028},{"source":"taste_1774344550515","target":"taste_1774344563713","weight":0.42,"sign":1,"hebbian":0.0037},{"source":"taste_1774344550515","target":"taste_1774357024564","weight":0.32,"sign":1,"hebbian":0.0048},{"source":"taste_1774344557955","target":"taste_1774357024564","weight":0.64,"sign":1,"hebbian":0.004},{"source":"taste_1774357004965","target":"taste_1774389970362","weight":0.35,"sign":1,"hebbian":0.0055},{"source":"taste_1774357011386","target":"taste_1774357017868","weight":0.34,"sign":-1,"hebbian":0.0016},{"source":"taste_1774357011386","target":"taste_1774357071120","weight":0.72,"sign":1,"hebbian":0.0028}]};
+
+// --- Colors ---
+const CAT_COLORS = {
+  code: '#79c0ff',
+  design: '#d2a8ff',
+  writing: '#7ee787',
+  ideas: '#ffa657',
+  philosophy: '#f778ba',
+  tools: '#a5d6ff',
+  music: '#ff7b72',
+  other: '#8b949e',
+};
+
+const REACTION_COLORS = {
+  love: '#3fb950', like: '#56d364', intrigued: '#a371f7',
+  neutral: '#8b949e', bored: '#d29922', dislike: '#f85149',
+  hate: '#da3633', preference: '#58a6ff',
+};
+
+const REACTION_BG = {
+  love: 'rgba(63,185,80,0.2)', like: 'rgba(86,211,100,0.2)', intrigued: 'rgba(163,113,247,0.2)',
+  neutral: 'rgba(139,148,158,0.2)', bored: 'rgba(210,153,34,0.2)', dislike: 'rgba(248,81,73,0.2)',
+  hate: 'rgba(218,54,51,0.2)', preference: 'rgba(88,166,255,0.2)',
+};
+
+// --- Setup SVG ---
+const svg = document.getElementById('graph');
+const width = window.innerWidth;
+const height = window.innerHeight;
+svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+// --- Stats ---
+const posEdges = DATA.edges.filter(e => e.sign > 0).length;
+const negEdges = DATA.edges.filter(e => e.sign < 0).length;
+const hebbianEdges = DATA.edges.filter(e => e.hebbian > 0).length;
+document.getElementById('stats').innerHTML =
+  `<span class="num">${DATA.nodes.length}</span> opinions<br>` +
+  `<span class="num">${DATA.edges.length}</span> connections<br>` +
+  `<span class="num" style="color:#3fb950">${posEdges}</span> reinforcing / <span class="num" style="color:#f85149">${negEdges}</span> inhibiting<br>` +
+  `<span class="num">${hebbianEdges}</span> hebbian-strengthened`;
+
+// --- Legend ---
+const cats = [...new Set(DATA.nodes.map(n => n.category))].sort();
+document.getElementById('legend').innerHTML =
+  '<div style="font-weight:600;margin-bottom:6px">Categories</div>' +
+  cats.map(c => `<div><span class="dot" style="background:${CAT_COLORS[c]}"></span>${c} (${DATA.nodes.filter(n=>n.category===c).length})</div>`).join('') +
+  '<div style="margin-top:8px;font-weight:600;margin-bottom:4px">Edges</div>' +
+  '<div><span style="display:inline-block;width:20px;height:2px;background:#3fb950;vertical-align:middle;margin-right:6px"></span>reinforcing</div>' +
+  '<div><span style="display:inline-block;width:20px;height:2px;background:#f85149;vertical-align:middle;margin-right:6px;border-top:1px dashed #f85149"></span>inhibiting</div>';
+
+// --- Force simulation ---
+const nodes = DATA.nodes.map(n => ({
+  ...n,
+  x: width/2 + (Math.random()-0.5) * 400,
+  y: height/2 + (Math.random()-0.5) * 400,
+  radius: Math.max(6, n.resting * 20 + 4),
+}));
+
+const nodeMap = new Map(nodes.map(n => [n.id, n]));
+
+const edges = DATA.edges.filter(e => nodeMap.has(e.source) && nodeMap.has(e.target)).map(e => ({
+  ...e,
+  sourceNode: nodeMap.get(e.source),
+  targetNode: nodeMap.get(e.target),
+}));
+
+// Simple force-directed layout
+function simulate(iterations) {
+  const k = Math.sqrt((width * height) / nodes.length) * 0.8;
+
+  for (let iter = 0; iter < iterations; iter++) {
+    // Repulsion between all nodes
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].fx = 0;
+      nodes[i].fy = 0;
+      for (let j = 0; j < nodes.length; j++) {
+        if (i === j) continue;
+        let dx = nodes[i].x - nodes[j].x;
+        let dy = nodes[i].y - nodes[j].y;
+        let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+        let force = (k * k) / dist;
+        nodes[i].fx += (dx / dist) * force * 0.15;
+        nodes[i].fy += (dy / dist) * force * 0.15;
+      }
+    }
+
+    // Attraction along edges
+    for (const e of edges) {
+      let dx = e.targetNode.x - e.sourceNode.x;
+      let dy = e.targetNode.y - e.sourceNode.y;
+      let dist = Math.sqrt(dx*dx + dy*dy) || 1;
+      // Stronger attraction for higher weight, repulsion for negative sign
+      let force = (dist / k) * e.weight * (e.sign > 0 ? 1.5 : -0.3);
+      let fx = (dx / dist) * force;
+      let fy = (dy / dist) * force;
+      e.sourceNode.fx += fx;
+      e.sourceNode.fy += fy;
+      e.targetNode.fx -= fx;
+      e.targetNode.fy -= fy;
+    }
+
+    // Category clustering: slight pull toward category centroid
+    const centroids = {};
+    for (const n of nodes) {
+      if (!centroids[n.category]) centroids[n.category] = { x: 0, y: 0, count: 0 };
+      centroids[n.category].x += n.x;
+      centroids[n.category].y += n.y;
+      centroids[n.category].count++;
+    }
+    for (const c in centroids) {
+      centroids[c].x /= centroids[c].count;
+      centroids[c].y /= centroids[c].count;
+    }
+    for (const n of nodes) {
+      const c = centroids[n.category];
+      n.fx += (c.x - n.x) * 0.01;
+      n.fy += (c.y - n.y) * 0.01;
+    }
+
+    // Center gravity
+    for (const n of nodes) {
+      n.fx += (width/2 - n.x) * 0.005;
+      n.fy += (height/2 - n.y) * 0.005;
+    }
+
+    // Apply forces with cooling
+    const temp = 1 - iter / iterations;
+    for (const n of nodes) {
+      n.x += n.fx * temp * 2;
+      n.y += n.fy * temp * 2;
+      // Keep in bounds
+      n.x = Math.max(60, Math.min(width - 60, n.x));
+      n.y = Math.max(60, Math.min(height - 60, n.y));
+    }
+  }
+}
+
+simulate(300);
+
+// --- Render ---
+// Edges
+for (const e of edges) {
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', e.sourceNode.x);
+  line.setAttribute('y1', e.sourceNode.y);
+  line.setAttribute('x2', e.targetNode.x);
+  line.setAttribute('y2', e.targetNode.y);
+  line.setAttribute('stroke-width', Math.max(0.5, e.weight * 2 + (e.hebbian || 0) * 50));
+  line.setAttribute('class', e.sign > 0 ? 'edge-positive' : 'edge-negative');
+  line.dataset.source = e.source;
+  line.dataset.target = e.target;
+  svg.appendChild(line);
+}
+
+// Nodes
+const tooltip = document.getElementById('tooltip');
+
+for (const n of nodes) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('transform', `translate(${n.x}, ${n.y})`);
+  g.style.cursor = 'pointer';
+
+  // Glow for evolved opinions
+  if (n.evolved) {
+    const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    glow.setAttribute('r', n.radius + 4);
+    glow.setAttribute('fill', 'none');
+    glow.setAttribute('stroke', CAT_COLORS[n.category]);
+    glow.setAttribute('stroke-width', '1.5');
+    glow.setAttribute('opacity', '0.4');
+    g.appendChild(glow);
+  }
+
+  // Node circle
+  const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  circle.setAttribute('r', n.radius);
+  circle.setAttribute('fill', CAT_COLORS[n.category]);
+  circle.setAttribute('opacity', 0.4 + n.resting * 0.6);
+  circle.setAttribute('stroke', n.polarity < 0 ? '#f85149' : 'none');
+  circle.setAttribute('stroke-width', n.polarity < 0 ? '2' : '0');
+  g.appendChild(circle);
+
+  // Label (short)
+  const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  label.setAttribute('y', n.radius + 14);
+  label.setAttribute('class', 'node-label');
+  const shortLabel = n.subject.length > 25 ? n.subject.slice(0, 23) + '...' : n.subject;
+  label.textContent = shortLabel;
+  g.appendChild(label);
+
+  // Hover interaction
+  g.addEventListener('mouseenter', (ev) => {
+    circle.setAttribute('opacity', '1');
+    label.setAttribute('class', 'node-label node-label-active');
+
+    // Highlight connected edges
+    document.querySelectorAll('line').forEach(l => {
+      if (l.dataset.source === n.id || l.dataset.target === n.id) {
+        l.setAttribute('stroke-opacity', '1');
+        l.setAttribute('stroke-width', '2');
+      } else {
+        l.setAttribute('stroke-opacity', '0.05');
+      }
+    });
+
+    // Show tooltip
+    const connectedCount = edges.filter(e => e.source === n.id || e.target === n.id).length;
+    tooltip.innerHTML =
+      `<div class="subject">${n.subject}</div>` +
+      `<div class="reaction" style="background:${REACTION_BG[n.reaction]};color:${REACTION_COLORS[n.reaction]}">${n.reaction}</div>` +
+      (n.evolved ? ' <span style="color:#a371f7;font-size:11px">evolved</span>' : '') +
+      `<div class="meta">` +
+      `Category: ${n.category}<br>` +
+      `Intensity: ${n.intensity}/10<br>` +
+      `Resting potential: ${n.resting}<br>` +
+      `Retention: ${(n.retention * 100).toFixed(0)}%<br>` +
+      `Connections: ${connectedCount}<br>` +
+      `Polarity: ${n.polarity > 0 ? 'positive' : n.polarity < 0 ? 'negative' : 'neutral'}` +
+      `</div>`;
+    tooltip.style.opacity = '1';
+
+    const rect = svg.getBoundingClientRect();
+    let tx = n.x + 20;
+    let ty = n.y - 20;
+    if (tx + 320 > width) tx = n.x - 340;
+    if (ty + 200 > height) ty = n.y - 200;
+    tooltip.style.left = tx + 'px';
+    tooltip.style.top = ty + 'px';
+  });
+
+  g.addEventListener('mouseleave', () => {
+    circle.setAttribute('opacity', 0.4 + n.resting * 0.6);
+    label.setAttribute('class', 'node-label');
+    document.querySelectorAll('line').forEach(l => {
+      l.setAttribute('stroke-opacity', '');
+      l.setAttribute('stroke-width', Math.max(0.5, (parseFloat(l.getAttribute('stroke-width')) || 1)));
+    });
+    // Reset edge widths properly
+    let ei = 0;
+    document.querySelectorAll('line').forEach(l => {
+      const e = edges[ei++];
+      if (e) l.setAttribute('stroke-width', Math.max(0.5, e.weight * 2 + (e.hebbian || 0) * 50));
+    });
+    tooltip.style.opacity = '0';
+  });
+
+  svg.appendChild(g);
+}
+</script>
+</body>
+</html>
